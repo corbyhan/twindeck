@@ -39,6 +39,9 @@ void App::OpenMenu(std::vector<MenuItem> items, f32 x, f32 y) {
     popup.sel = -1;
     popup.openTick = GetTickCount64();
     focus = FOCUS_POPUP;
+    // the click that opened the menu is used up: the menu is drawn later in this frame, and when it opens above
+    // the pointer it would read that click as one outside it and close straight away
+    in.pressed[0] = in.pressed[1] = in.pressed[2] = false;
     Invalidate();
 }
 
