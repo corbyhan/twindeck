@@ -8,7 +8,15 @@ if errorlevel 1 (
 )
 cd /d "%~dp0"
 if not exist build\tests mkdir build\tests
-cl /nologo /std:c++17 /EHsc /W3 /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /Fobuild\tests\ /Fdbuild\tests\ ^
- tests\test_textdecode.cpp src\textdecode.cpp /Febuild\tests\test_textdecode.exe
+set CFLAGS=/nologo /std:c++17 /EHsc /W3 /utf-8 /DUNICODE /D_UNICODE /DNOMINMAX /Fobuild\tests\ /Fdbuild\tests\
+
+cl %CFLAGS% tests\test_textdecode.cpp src\textdecode.cpp /Febuild\tests\test_textdecode.exe
 if errorlevel 1 exit /b 1
-build\tests\test_textdecode.exe
+cl %CFLAGS% tests\test_netlocations.cpp src\netlocations.cpp /Febuild\tests\test_netlocations.exe ^
+ /link ole32.lib shell32.lib uuid.lib
+if errorlevel 1 exit /b 1
+
+set FAILED=0
+build\tests\test_textdecode.exe || set FAILED=1
+build\tests\test_netlocations.exe || set FAILED=1
+exit /b %FAILED%

@@ -105,7 +105,7 @@ void App::DrawFolderColumns(Panel *p, Tab *t, RectF rc) {
             pc.current = true;
             for (int i : p->fcCurrent) pc.items.push_back({&t->entries[i], EntryPath(t->entries[i], L"")});
         } else {
-            for (auto &d : sidebarDrives) pc.items.push_back({&d, d.name + L"\\"});
+            for (auto &d : sidebarDrives) pc.items.push_back({&d, d.DriveRoot()});
             if (!chain.empty()) pc.highlight = chain[0];
         }
         cols.push_back(std::move(pc));

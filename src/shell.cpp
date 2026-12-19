@@ -64,7 +64,7 @@ static bool HasPerFileIcon(const std::wstring &ext) {
 }
 
 ID2D1Bitmap *IconCache::Get(const std::wstring &fullPath, const FileEntry &e) {
-    if (e.isDrive) return GetDrive(e.name + L"\\");
+    if (e.isDrive) return GetDrive(e.DriveRoot());
     std::wstring ext = e.isDir ? L"" : PathExtension(e.name);
     if (!e.isDir && HasPerFileIcon(ext) && !e.isRecycled) {
         auto it = pathIndex.find(fullPath);
@@ -101,10 +101,18 @@ ID2D1Bitmap *IconCache::GetFolder(const std::wstring &path) {
 ID2D1Bitmap *IconCache::GetDrive(const std::wstring &root) {
     auto it = pathIndex.find(root);
     if (it != pathIndex.end()) return FromIndex(it->second);
-    SHFILEINFOW sfi = {};
-    SHGetFileInfoW(root.c_str(), 0, &sfi, sizeof(sfi), SHGFI_SYSICONINDEX);
-    pathIndex[root] = sfi.iIcon;
-    return FromIndex(sfi.iIcon);
+    int idx;
+    if (root.rfind(L"\\\\", 0) == 0) {
+        // network location (\\server\share): asking the shell for its icon would contact the server on the UI thread
+        SHSTOCKICONINFO sii = {sizeof(sii)};
+        idx = SUCCEEDED(SHGetStockIconInfo(SIID_DRIVENET, SHGSI_SYSICONINDEX, &sii)) ? sii.iSysImageIndex : -1;
+    } else {
+        SHFILEINFOW sfi = {};
+        SHGetFileInfoW(root.c_str(), 0, &sfi, sizeof(sfi), SHGFI_SYSICONINDEX);
+        idx = sfi.iIcon;
+    }
+    pathIndex[root] = idx;
+    return FromIndex(idx);
 }
 
 ID2D1Bitmap *IconCache::GetSpecial(const std::wstring &parsingName) {

@@ -935,7 +935,7 @@ void App::DropRows(Tab *t) {
 f32 App::RowHeight() const { return std::floor(r.Metrics(FONT_UI).lineH + (6 + settings.spacing * 1.5f) * S); }
 
 std::wstring App::EntryPath(const FileEntry &e, const std::wstring &dir) const {
-    if (e.isDrive) return e.name + L"\\";
+    if (e.isDrive) return e.DriveRoot();
     if (e.isRecycled) return e.parsingName;
     if (!e.relDir.empty()) return PathJoin(PathJoin(dir, e.relDir), e.name);
     return PathJoin(dir, e.name);
@@ -947,6 +947,7 @@ std::wstring App::RowPath(const Row &r) const {
 }
 
 std::wstring App::DisplayName(const FileEntry &e) const {
+    if (!e.target.empty()) return e.name; // network location: its own name, as Explorer shows it
     if (e.isDrive) {
         std::wstring label = e.label;
         if (label.empty()) {

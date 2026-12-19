@@ -133,7 +133,7 @@ void App::RefreshPaletteItems() {
             int b = 400;
             for (auto &bm : user.bookmarks) add(bm, PathFileName(bm), b);
             for (auto &pl : places) add(pl.path, T(pl.name), 300);
-            for (auto &d : sidebarDrives) add(d.name + L"\\", DisplayName(d), 250);
+            for (auto &d : sidebarDrives) add(d.DriveRoot(), DisplayName(d), 250);
             auto rec = user.SortedRecents();
             int rank = 0;
             for (auto &rc : rec) add(rc.path, PathFileName(rc.path), 200 - std::min(rank++, 150));

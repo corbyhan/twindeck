@@ -2,6 +2,7 @@
 #include "jobs.h"
 #include <winternl.h>
 #include <winioctl.h>
+#include <shlobj.h>
 
 // ---------------- NT directory query ----------------
 typedef NTSTATUS(NTAPI *NtQueryDirectoryFileFn)(HANDLE, HANDLE, PVOID, PVOID, PIO_STATUS_BLOCK, PVOID, ULONG, ULONG,
@@ -288,6 +289,15 @@ void ListDrives(std::vector<FileEntry> &out, bool queryVolumeInfo) {
         }
         out.push_back(std::move(e));
     }
+    // network locations are listed with the drives as in Explorer's This PC (no size query: the server may be offline)
+    static const std::wstring netHood = [] {
+        std::wstring r;
+        PWSTR p = nullptr;
+        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_NetHood, 0, nullptr, &p))) r = p;
+        CoTaskMemFree(p);
+        return r;
+    }();
+    if (!netHood.empty()) ListNetworkLocations(netHood, out);
 }
 
 bool PathExists(const std::wstring &p) {

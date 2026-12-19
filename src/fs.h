@@ -17,6 +17,8 @@ struct FileEntry {
     u32 driveType = 0;
     u64 totalBytes = 0, freeBytes = 0;
     std::wstring fsName, label;
+    std::wstring target;      // network location ("Network Shortcuts" folder): the \\server\share it opens
+    std::wstring DriveRoot() const { return target.empty() ? name + L"\\" : target; }
 
     // recycle bin view
     bool isRecycled = false;
@@ -46,7 +48,10 @@ u64 EnumerateRecursive(const std::wstring &root, const std::atomic<bool> &cancel
                        const std::function<void(std::vector<FileEntry> &&)> &onChunk, u64 maxResults,
                        std::atomic<u64> *scanned = nullptr); // matches arrive in chunks, at least every 150 ms
 
-void ListDrives(std::vector<FileEntry> &out, bool queryVolumeInfo);
+void ListDrives(std::vector<FileEntry> &out, bool queryVolumeInfo); // drive letters, then network locations
+// Appends the network locations in netHood (Explorer's "Add a network location": a folder holding target.lnk).
+// Reads only the local shortcut files, never the server, so an offline share cannot block.
+void ListNetworkLocations(const std::wstring &netHood, std::vector<FileEntry> &out);
 bool PathExists(const std::wstring &p);
 bool IsDirectory(const std::wstring &p);
 u32  DriveTypeOf(const std::wstring &path);

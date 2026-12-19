@@ -1624,7 +1624,7 @@ void App::DrawSidebar(RectF rc) {
         section(T(S_Drives));
         for (auto &d : sidebarDrives) {
             f32 usage = d.totalBytes ? (f32)(1.0 - (f64)d.freeBytes / d.totalBytes) : -1;
-            item(HashStr(d.name, 9), DisplayName(d), d.name + L"\\", icons.GetDrive(d.name + L"\\"), nullptr, usage, stdMenu(d.name + L"\\", false, false));
+            item(HashStr(d.name, 9), DisplayName(d), d.DriveRoot(), icons.GetDrive(d.DriveRoot()), nullptr, usage, stdMenu(d.DriveRoot(), false, false));
         }
     }
     if (settings.showRecents && !user.recents.empty()) {
