@@ -1,47 +1,7 @@
 // Inspector (preview pane): file details, text preview (UTF-8/UTF-16/CP949 자동 판별), image preview, folder stats
 #include "app.h"
 #include "jobs.h"
-
-static bool IsValidUtf8(const u8 *s, size_t n) {
-    size_t i = 0;
-    while (i < n) {
-        u8 c = s[i];
-        if (c < 0x80) { i++; continue; }
-        int len = (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : (c & 0xF8) == 0xF0 ? 4 : 0;
-        if (!len) return false;
-        if (i + len > n) return true; // truncated at buffer end
-        for (int k = 1; k < len; k++) if ((s[i + k] & 0xC0) != 0x80) return false;
-        i += len;
-    }
-    return true;
-}
-
-static std::wstring DecodeText(const std::vector<u8> &b, bool *binary) {
-    *binary = false;
-    size_t n = b.size();
-    if (n >= 2 && b[0] == 0xFF && b[1] == 0xFE) return std::wstring((const wchar_t *)(b.data() + 2), (n - 2) / 2);
-    if (n >= 2 && b[0] == 0xFE && b[1] == 0xFF) {
-        std::wstring w((n - 2) / 2, L'\0');
-        for (size_t i = 0; i < w.size(); i++) w[i] = (wchar_t)((b[2 + i * 2] << 8) | b[3 + i * 2]);
-        return w;
-    }
-    size_t off = (n >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF) ? 3 : 0;
-    size_t probe = std::min<size_t>(n, 8192);
-    int zeros = 0;
-    for (size_t i = off; i < probe; i++) if (b[i] == 0) zeros++;
-    if (zeros > 0) {
-        // UTF-16LE without BOM looks like ASCII interleaved with zeros
-        bool utf16 = probe > 2 && zeros > (int)probe / 3;
-        if (utf16) return std::wstring((const wchar_t *)b.data(), n / 2);
-        *binary = true;
-        return L"";
-    }
-    UINT cp = IsValidUtf8(b.data() + off, n - off) ? CP_UTF8 : 949; // Korean ANSI (EUC-KR/CP949) fallback
-    int len = MultiByteToWideChar(cp, 0, (const char *)b.data() + off, (int)(n - off), nullptr, 0);
-    std::wstring w(len, L'\0');
-    MultiByteToWideChar(cp, 0, (const char *)b.data() + off, (int)(n - off), &w[0], len);
-    return w;
-}
+#include "textdecode.h"
 
 void App::ClearInspector() {
     SafeRelease(insp.image);
@@ -122,19 +82,11 @@ void App::UpdateInspector() {
             if (!buf.empty()) ReadFile(f, buf.data(), (DWORD)buf.size(), &rd, nullptr);
             CloseHandle(f);
             buf.resize(rd);
-            std::wstring text = DecodeText(buf, &binary);
+            std::wstring text = DecodePreviewText(buf, &binary);
             if (!binary) {
                 isText = true;
                 tooLarge = size > limit;
-                size_t start = 0;
-                while (start <= text.size() && lines->size() < 50000) {
-                    size_t nl = text.find(L'\n', start);
-                    std::wstring line = text.substr(start, nl == std::wstring::npos ? std::wstring::npos : nl - start);
-                    if (!line.empty() && line.back() == L'\r') line.pop_back();
-                    lines->push_back(std::move(line));
-                    if (nl == std::wstring::npos) break;
-                    start = nl + 1;
-                }
+                SplitPreviewLines(text, 50000, 2000, *lines);
             }
         }
         if (binary && thumbs) ShellThumbnail(path, 512, *img);
