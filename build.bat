@@ -23,7 +23,7 @@ set CFLAGS=%CFLAGS% %CRT%
 
 set LIBS=user32.lib gdi32.lib shell32.lib ole32.lib oleaut32.lib advapi32.lib shlwapi.lib comctl32.lib ^
  d3d11.lib dxgi.lib d2d1.lib dwrite.lib windowscodecs.lib imm32.lib dwmapi.lib uuid.lib propsys.lib ^
- netapi32.lib mpr.lib dbghelp.lib uxtheme.lib
+ netapi32.lib mpr.lib dbghelp.lib uxtheme.lib runtimeobject.lib
 
 rem TwinDeckOpen.exe (folder "open" verb, blank icon) is built first: TwinDeck.exe embeds it and writes it out on install
 if not exist build\opener mkdir build\opener

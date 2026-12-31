@@ -158,6 +158,7 @@ build.bat debug
 | `src/fs.*` | NT 디렉터리 열거, 폴더 크기 계산, 변경 감시 |
 | `src/nameindex.*`, `indexer.*` | 파일 이름 인덱스와 백그라운드 관리 (변경 저널로 갱신, [rustyfiles](https://github.com/gelenmedya/rustyfiles)의 방식을 참고) |
 | `src/menus.cpp`, `shellmenu.*` | 우클릭 메뉴와 하위 메뉴, Windows 메뉴 항목을 별도 스레드에서 읽고 실행 |
+| `src/share.*` | Windows 공유 창 |
 | `src/netprobe.*` | 응답 없는 네트워크 공유가 화면을 멈추지 않게 확인 |
 | `src/shell.*` | 아이콘, 파일 작업, 클립보드, 셸 메뉴, 휴지통, 드래그 앤 드롭 |
 | `src/render.*` | D3D11 스왑체인과 Direct2D/DirectWrite |

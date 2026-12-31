@@ -1,5 +1,6 @@
 // Command registry (command palette) and hotkeys
 #include "app.h"
+#include "share.h"
 #include "jobs.h"
 
 
@@ -130,6 +131,12 @@ void App::RegisterCommands() {
     C(L"CreateFolder", L"Create Folder", L"새 폴더 만들기", L"new,directory,mkdir,폴더", [a] { a->CreateFolder(); });
     C(L"CreateFile", L"Create File", L"새 파일 만들기", L"new,touch,파일", [a] { a->CreateFileHere(); });
     C(L"Properties", L"Properties", L"속성", L"info,details,속성", [a] { TAB(); auto s = a->SelectedPaths(t); if (s.empty() && t->kind == VIEW_FOLDER) s.push_back(t->path); ShellProperties(a->hwnd, s); });
+    C(L"Share", L"Share", L"공유", L"send,nearby,mail,공유,보내기", [a] {
+        TAB(); auto s = a->SelectedPaths(t);
+        if (t->kind != VIEW_FOLDER || s.empty()) return;
+        ShareFiles(a->hwnd, s, s.size() == 1 ? PathFileName(s[0]) : Format(TL(L"%d items", L"항목 %d개"), (int)s.size()),
+                   [a] { a->Toast(TL(L"Windows cannot share this.", L"Windows에서 공유할 수 없는 항목입니다.")); });
+    });
     C(L"ContextMenuOpen", L"Open Context Menu", L"컨텍스트 메뉴 열기", L"menu,right click,메뉴", [a] {
         TAB();
         RectF ir = a->ItemRect(t, t->cursor);

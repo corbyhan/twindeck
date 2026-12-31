@@ -59,7 +59,7 @@ void App::StartShellMenu(ShellMenuKind kind) {
             auto slot = popup.shell[kind];
             // what the app's own menu already has
             if (kind == SHELLMENU_ALL) {
-                DropMenuVerbs(items, {L"open", L"cut", L"copy", L"paste", L"delete", L"rename", L"properties", L"copyaspath",
+                DropMenuVerbs(items, {L"open", L"cut", L"copy", L"paste", L"delete", L"rename", L"properties", L"copyaspath", L"Windows.ModernShare",
                                       L"OpenInTwinDeck", L"TwinDeckHere"});
                 items.erase(std::remove_if(items.begin(), items.end(), [](const ShellMenuItem &it) {
                     for (auto &c : it.children)
@@ -380,6 +380,7 @@ void App::ShowContextMenu(Tab *t, f32 x, f32 y, bool background) {
             paste.enabled = ClipboardHasFiles();
             quick.push_back(paste);
             quick.push_back(make(L"\xE8AC", TL(L"Rename", L"이름 바꾸기"), L"Rename"));
+            quick.push_back(make(L"\xE72D", TL(L"Share", L"공유"), L"Share"));
             quick.push_back(make(GLYPH_DELETE, TL(L"Move to Recycle Bin", L"휴지통으로 이동"), L"Trash"));
         }
         add(L"\xE8E5", TL(L"Open", L"열기"), L"Open");
