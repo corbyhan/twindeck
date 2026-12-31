@@ -1,6 +1,7 @@
 // Main window drawing & mouse interaction (immediate mode)
 #include "app.h"
 #include "jobs.h"
+#include "indexer.h"
 #include <shlobj.h>
 
 static int g_pressRow = -1;
@@ -42,6 +43,7 @@ void App::Frame() {
             else Invalidate(); // come back when it is due
         }
     });
+    IndexerEnable(settings.useNameIndex);
     if (sessionDirty && now - lastSessionSave > 5000) SaveSession();
 
     Draw();
@@ -1456,6 +1458,7 @@ void App::DrawStatus(Panel *p, Tab *t, RectF rc) {
     }
     if (t->recursive && t->search && !t->search->done) left += L"   ·   " + SearchProgressText(t);
     else if (t->recursive && t->search && t->search->everything) left += L"   ·   Everything";
+    else if (t->recursive && t->search && t->search->indexed) left += TL(L"   ·   Index", L"   ·   인덱스");
     if (t->loading && GetTickCount64() - t->loadStartTick > 150) left += L"   ·   " + std::wstring(T(S_Loading));
     if (focus == FOCUS_FILTER && p == active && ime.composing) left += L"   ·   " + std::wstring(T(S_Composition)) + L": " + ime.comp;
     // view mode button (opens the size slider)

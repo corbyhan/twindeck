@@ -20,8 +20,13 @@ cl %CFLAGS% tests\test_netprobe.cpp src\netprobe.cpp src\strutil.cpp /Febuild\te
  /link user32.lib
 if errorlevel 1 exit /b 1
 
+cl %CFLAGS% /O2 tests\test_nameindex.cpp src\nameindex.cpp src\fs.cpp src\netprobe.cpp src\netlocations.cpp src\strutil.cpp ^
+ /Febuild\tests\test_nameindex.exe /link user32.lib shell32.lib ole32.lib uuid.lib shlwapi.lib mpr.lib
+if errorlevel 1 exit /b 1
+
 set FAILED=0
 build\tests\test_textdecode.exe || set FAILED=1
 build\tests\test_netlocations.exe || set FAILED=1
 build\tests\test_netprobe.exe || set FAILED=1
+build\tests\test_nameindex.exe || set FAILED=1
 exit /b %FAILED%

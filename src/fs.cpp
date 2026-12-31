@@ -211,7 +211,7 @@ ListError ListDirectory(const std::wstring &dir, std::vector<FileEntry> &out) {
     return ListWin32(dir, out);
 }
 
-static bool ShouldDescend(u32 attrs, u32 tag) {
+bool ShouldDescend(u32 attrs, u32 tag) {
     if (!(attrs & FILE_ATTRIBUTE_DIRECTORY)) return false;
     if (attrs & FILE_ATTRIBUTE_REPARSE_POINT) {
         // symlinks / junctions / app exec links are not followed (prevents cycles)

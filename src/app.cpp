@@ -1,5 +1,6 @@
 #include "app.h"
 #include "everything.h"
+#include "indexer.h"
 #include "jobs.h"
 #include <dwmapi.h>
 #include <shlobj.h>
@@ -298,6 +299,7 @@ bool App::Init(HINSTANCE inst, const std::wstring &cmdPath, bool setupRequested)
         }
     }
 
+    IndexerStart(PathJoin(paths.dir, L"Index"), settings.useNameIndex);
     ready = true;
     lastSessionSave = GetTickCount64();
     CleanupAfterUpdate();
@@ -426,9 +428,10 @@ void App::Shutdown() {
     SaveUserData();
     ShowWindow(hwnd, SW_HIDE); // jobs on a dead share can take seconds to give up
     DragDropRevoke(hwnd);
+    ForEachPanel([](Panel *p) { for (auto &t : p->tabs) if (t->search) t->search->cancel = true; });
+    IndexerStop();
     watcher.Stop();
     sizes.CancelAll();
-    ForEachPanel([](Panel *p) { for (auto &t : p->tabs) if (t->search) t->search->cancel = true; });
     JobsShutdown();
     ClearInspector();
     thumbs.Clear();
@@ -888,7 +891,7 @@ void App::StartRecursiveSearch(Tab *t) {
     bool showHidden = settings.showHiddenFiles;
     bool useEverything = settings.useEverything;
     JobSubmit([s, id, root, pattern, showHidden, useEverything]() mutable {
-        // Everything answers from its index at once; otherwise walk the folders
+        // Everything answers from its index at once (not for initials), then our own index; otherwise walk the folders
         std::vector<FileEntry> found;
         if (useEverything && EverythingSearch(root, pattern, showHidden, 200000, found)) {
             s->everything = true;
@@ -907,25 +910,26 @@ void App::StartRecursiveSearch(Tab *t) {
             MainPost([] { if (g_app) g_app->Invalidate(); });
             return;
         }
-        EnumerateRecursive(
-            root, s->cancel,
-            [&](const FileEntry &e) {
-                if (!showHidden && e.Hidden()) return false;
-                return pattern.empty() || FuzzyMatch(e.name, pattern);
-            },
-            [&](std::vector<FileEntry> &&chunk) {
-                auto sh = std::make_shared<std::vector<FileEntry>>(std::move(chunk));
-                MainPost([s, id, sh] {
-                    if (s->cancel || !g_app) return;
-                    Tab *t = g_app->FindTab(id);
-                    if (!t || t->search != s) return;
-                    g_app->DropRows(t);
-                    for (auto &e : *sh) t->searchResults.push_back(std::move(e));
-                    t->rowsDirty = true;
-                    g_app->Invalidate();
-                });
-            },
-            200000, &s->scanned);
+        auto accept = [&](const FileEntry &e) {
+            if (!showHidden && e.Hidden()) return false;
+            return pattern.empty() || FuzzyMatch(e.name, pattern);
+        };
+        auto onChunk = [&](std::vector<FileEntry> &&chunk) {
+            auto sh = std::make_shared<std::vector<FileEntry>>(std::move(chunk));
+            MainPost([s, id, sh] {
+                if (s->cancel || !g_app) return;
+                Tab *t = g_app->FindTab(id);
+                if (!t || t->search != s) return;
+                g_app->DropRows(t);
+                for (auto &e : *sh) t->searchResults.push_back(std::move(e));
+                t->rowsDirty = true;
+                g_app->Invalidate();
+            });
+        };
+        u64 started = GetTickCount64();
+        s->indexed = IndexerSearch(root, s->cancel, accept, onChunk, 200000, &s->scanned);
+        if (!s->indexed) EnumerateRecursive(root, s->cancel, accept, onChunk, 200000, &s->scanned);
+        Log(L"Subfolder search (%s) took %llu ms", s->indexed ? L"index" : L"walk", GetTickCount64() - started);
         s->done = true;
         MainPost([] { if (g_app) g_app->Invalidate(); });
     });

@@ -1,6 +1,7 @@
 // Command palette, GoTo, menus, confirm dialog, options window
 #include "app.h"
 #include "jobs.h"
+#include "indexer.h"
 
 
 void App::ClosePopup() {
@@ -615,6 +616,8 @@ void App::DrawOptions(RectF pr) {
         toggle(TL(L"Folders first", L"폴더를 먼저 정렬"), s.foldersFirst);
         toggle(TL(L"Reverse scroll", L"스크롤 방향 반대로"), s.reverseScroll);
         toggle(TL(L"Search subfolders with Everything (when it runs)", L"하위 폴더 검색에 Everything 사용 (실행 중일 때)"), s.useEverything);
+        toggle(TL(L"Index file names for subfolder search (internal SSDs)", L"하위 폴더 검색용 파일 이름 인덱스 (내장 SSD)"), s.useNameIndex);
+        info(TL(L"Index", L"인덱스"), IndexerStatus());
         info(TL(L"Hangul input", L"한글 입력"), TL(L"IME composition + initial consonant search", L"IME 조합 표시 + 초성 검색 지원"));
         break;
     case 3: {

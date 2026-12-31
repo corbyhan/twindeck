@@ -118,6 +118,7 @@ struct RecursiveSearch {
     std::atomic<bool> done{false};
     std::atomic<u64> scanned{0};   // entries looked at so far (progress)
     std::atomic<bool> everything{false}; // answered by Everything's index
+    std::atomic<bool> indexed{false};    // answered by our own index
     std::wstring pattern;
 };
 

@@ -42,6 +42,8 @@ std::wstring LongPathPrefix(const std::wstring &p); // \\?\ form when needed
 // Lists direct children. Thread-safe.
 ListError ListDirectory(const std::wstring &dir, std::vector<FileEntry> &out);
 
+bool ShouldDescend(u32 attrs, u32 reparseTag); // false for links and junctions: following them could loop
+
 // Recursive enumeration for "Search In Subfolders". `cancel` checked periodically.
 // `onChunk` is called with batches of entries (relDir filled). Returns entries scanned.
 u64 EnumerateRecursive(const std::wstring &root, const std::atomic<bool> &cancel,

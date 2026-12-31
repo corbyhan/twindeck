@@ -82,6 +82,7 @@
 ### 그 밖의 기능
 - `NtQueryDirectoryFile` 기반의 빠른 폴더 열거, 폴더 크기 병렬 계산(SSD/HDD/네트워크별로 켜고 끄기)
 - 탭, 상하·좌우 분할 패널, 트리 펼치기, 하위 폴더 재귀 검색
+- 내장 NTFS SSD는 파일 이름 인덱스로 하위 폴더를 바로 검색(초성 포함, 관리자 권한 불필요, 옵션에서 끄기 가능)
 - Windows `IFileOperation` 기반 복사·이동·삭제(진행 표시, 실행 취소), 휴지통 보기·복원, 셸 우클릭 메뉴, 드래그 앤 드롭
 - 즐겨찾기, 사용 빈도 기반 최근 폴더, 창·분할·탭 세션 복원, 폴더 변경 자동 감지
 - 한국어 / 영어 UI (자동 감지)
@@ -129,6 +130,7 @@
 ## 데이터 위치
 `%LOCALAPPDATA%\TwinDeck\` 아래에 다음 파일과 폴더가 저장됩니다.
 - `TwinDeck-Config.json`, `TwinDeck-UserData.json`, `TwinDeck-Session.json`
+- `Index\`: 하위 폴더 검색용 파일 이름 인덱스(내용은 저장하지 않음). 옵션에서 끄면 삭제됩니다
 - `Logs\`
 
 exe 파일 옆에 `TwinDeck-Config.json`이 있으면 포터블 모드로 동작해 그 폴더에 저장합니다.
@@ -154,6 +156,8 @@ build.bat debug
 | `src/ui.cpp`, `popups.cpp`, `inspector.cpp` | 즉시 모드 UI |
 | `src/input.cpp` | 키보드, 텍스트 편집, IME, 필터 |
 | `src/fs.*` | NT 디렉터리 열거, 폴더 크기 계산, 변경 감시 |
+| `src/nameindex.*`, `indexer.*` | 파일 이름 인덱스와 백그라운드 관리 (변경 저널로 갱신, [rustyfiles](https://github.com/gelenmedya/rustyfiles)의 방식을 참고) |
+| `src/netprobe.*` | 응답 없는 네트워크 공유가 화면을 멈추지 않게 확인 |
 | `src/shell.*` | 아이콘, 파일 작업, 클립보드, 셸 메뉴, 휴지통, 드래그 앤 드롭 |
 | `src/render.*` | D3D11 스왑체인과 Direct2D/DirectWrite |
 | `src/commands.cpp` | 명령과 단축키 정의 |
