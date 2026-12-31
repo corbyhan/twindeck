@@ -1,5 +1,7 @@
 // The "Share" command of Explorer's menu (Windows.ModernShare) fails outside Explorer with "invalid window handle", so this
 // asks for the window's own share interface instead, as rustyfiles (MIT) does.
+// C++/WinRT includes <experimental/coroutine> in C++17, an error since Visual Studio 2026; no coroutines are used here
+#define _SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
 #include "share.h"
 #include "fs.h"
 #include "jobs.h"
