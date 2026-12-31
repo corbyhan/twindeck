@@ -1,5 +1,6 @@
 // Entry point, window procedure, IME message handling and the render loop
 #include "app.h"
+#include "shellmenu.h"
 #include "jobs.h"
 #include "explorernav.h"
 #include <windowsx.h>
@@ -392,13 +393,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
         if (app.focus != FOCUS_LIST || app.popup.kind == POPUP_PALETTE || app.popup.kind == POPUP_GOTO) timeout = 265; // caret blink
         if (app.sizes.AnyRunning() || JobsPending() > 0) timeout = std::min<DWORD>(timeout, 120);
         if (!app.pendingReloads.empty()) timeout = std::min<DWORD>(timeout, 50); // a changed folder is read again shortly
+        if (app.popup.kind == POPUP_MENU) timeout = std::min<DWORD>(timeout, 500); // a submenu may still be loading
         if (!app.toasts.empty()) timeout = std::min<DWORD>(timeout, 50);
         DWORD r = MsgWaitForMultipleObjectsEx(0, nullptr, timeout, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
         if (r == WAIT_TIMEOUT) app.needRedraw = true;
     }
     g_app = nullptr;
     // everything is saved by now; jobs still waiting for a dead share must not keep the process (or run into teardown)
-    if (JobsPending() > 0) TerminateProcess(GetCurrentProcess(), 0);
+    if (JobsPending() > 0 || ShellMenusRunning()) TerminateProcess(GetCurrentProcess(), 0);
     OleUninitialize();
     return 0;
 }

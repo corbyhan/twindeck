@@ -4,6 +4,8 @@
 #include "render.h"
 #include "fs.h"
 #include "shell.h"
+#include "shellmenu.h"
+#include <map>
 #include "settings.h"
 #include "i18n.h"
 #include "install.h"
@@ -238,7 +240,37 @@ struct MenuItem {
     bool enabled = true;
     ID2D1Bitmap *icon = nullptr;
     const wchar_t *glyph = nullptr; // icon font glyph, drawn when there is no bitmap icon
+    std::vector<MenuItem> sub;      // not empty: opens a submenu with these instead of running `action`
+    ShellMenuKind lazy = SHELLMENU_NONE; // the submenu also gets these items of Windows' menu, read when it opens
+    bool HasSub() const { return !sub.empty() || lazy != SHELLMENU_NONE; }
 };
+
+// an open submenu of a POPUP_MENU
+struct MenuLevel {
+    std::vector<MenuItem> items;
+    int parentItem = -1;            // the item of the level above that opened it
+    int sel = -1;
+    f32 scroll = 0;
+    bool ensureSel = false;
+    bool selectFirst = false;       // opened with the keyboard while its items were still loading
+    ShellMenuKind lazy = SHELLMENU_NONE;
+    RectF anchor, rect;             // parent item; the box as last drawn (empty = not drawn yet)
+};
+
+// Windows' menu items for the open context menu, by ShellMenuKind
+struct ShellMenuSlot {
+    ShellMenuPtr menu;
+    bool started = false, loaded = false;
+    u64 startTick = 0;
+    std::vector<MenuItem> items;
+    std::vector<ID2D1Bitmap *> icons; // released with the slot
+    ShellMenuSlot() = default;
+    ShellMenuSlot(const ShellMenuSlot &) = delete;
+    ShellMenuSlot &operator=(const ShellMenuSlot &) = delete;
+    ~ShellMenuSlot() { for (auto *b : icons) b->Release(); }
+};
+
+int NextMenuSel(const std::vector<MenuItem> &m, int from, int dir); // next enabled item, wrapping around
 
 struct PaletteItem {
     std::wstring label;
@@ -272,6 +304,18 @@ struct Popup {
     bool viewDrag = false;
     std::wstring captureCmd;   // options > Shortcuts: command waiting for a key press
     u64 resetArmedTick = 0;    // options > Shortcuts: "reset all" asks for a second click
+    // context menus: a row of icon buttons on top, submenus, and what Windows' menu is for
+    u64 menuId = 0;
+    std::vector<MenuItem> quick;
+    int quickSel = -1;
+    std::vector<MenuLevel> levels;
+    int hoverLevel = -1, hoverItem = -1;
+    u64 hoverTick = 0;         // when the pointer came to that item; 0 = its submenu was already dealt with
+    std::map<int, std::shared_ptr<ShellMenuSlot>> shell;
+    std::wstring shellFolder;
+    std::vector<std::wstring> shellItems;
+    bool shellExtended = false;
+    int shellTabId = 0;
 };
 
 struct ToastMsg {
@@ -614,6 +658,18 @@ struct App {
     }
     // draws popup.menu at (x, y); returns activated item index, -2 when a click landed outside, -1 otherwise
     int  DrawMenuBox(f32 x, f32 y, f32 &scroll, RectF *outRect);
+    // one level of a POPUP_MENU with its submenus: `level` 0 is popup.menu, then popup.levels
+    void DrawMenus();
+    void DrawMenuItems(std::vector<MenuItem> &items, RectF pr, f32 cy, int sel, bool live, int *hover, RectF *selRect);
+    f32  MenuContentHeight(const std::vector<MenuItem> &items) const;
+    f32  MenuWidth(const std::vector<MenuItem> &items);
+    std::vector<MenuItem> &MenuItemsAt(int level) { return level ? popup.levels[level - 1].items : popup.menu; }
+    int &MenuSelAt(int level) { return level ? popup.levels[level - 1].sel : popup.sel; }
+    void OpenSubMenu(int level, int item, bool keyboard);
+    void FillSubMenu(MenuLevel &l, const MenuItem &parent);
+    void StartShellMenu(ShellMenuKind kind);
+    MenuItem FromShellItem(const ShellMenuItem &it, ShellMenuKind kind, ShellMenuSlot &slot);
+    void MenuKey(const KeyEvent &k);
     void OpenOptionsDropdown(std::vector<MenuItem> items, f32 x, f32 y, f32 minW);
     void DropdownTypeAhead(const std::wstring &s);
 

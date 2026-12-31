@@ -74,7 +74,7 @@
     X(S_BookmarkRemoved,   L"Bookmark removed",                L"즐겨찾기에서 제거됨") \
     X(S_Installed,         L"Installed. Shell integration registered.", L"설치 완료. 탐색기 메뉴가 등록되었습니다.") \
     X(S_Uninstalled,       L"Uninstalled.",                    L"제거되었습니다.") \
-    X(S_MoreOptions,       L"More options (Windows menu)",     L"추가 옵션 (Windows 메뉴)") \
+    X(S_MoreOptions,       L"More options",                    L"추가 옵션") \
     X(S_OpenInApp,   L"Open in TwinDeck",              L"TwinDeck에서 열기") \
     X(S_AppHere,     L"TwinDeck here",                 L"여기서 TwinDeck 열기") \
     X(S_On,                L"On",                              L"켜짐") \

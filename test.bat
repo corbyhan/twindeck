@@ -24,9 +24,16 @@ cl %CFLAGS% /O2 tests\test_nameindex.cpp src\nameindex.cpp src\fs.cpp src\netpro
  /Febuild\tests\test_nameindex.exe /link user32.lib shell32.lib ole32.lib uuid.lib shlwapi.lib mpr.lib
 if errorlevel 1 exit /b 1
 
+cl %CFLAGS% /D_CRT_SECURE_NO_WARNINGS tests\test_shellmenu.cpp src\shellmenu.cpp src\shell.cpp src\render.cpp src\jobs.cpp src\i18n.cpp ^
+ src\fs.cpp src\netprobe.cpp src\netlocations.cpp src\strutil.cpp /Febuild\tests\test_shellmenu.exe ^
+ /link user32.lib gdi32.lib shell32.lib ole32.lib oleaut32.lib advapi32.lib shlwapi.lib comctl32.lib d3d11.lib dxgi.lib ^
+ d2d1.lib dwrite.lib windowscodecs.lib dwmapi.lib uuid.lib propsys.lib mpr.lib
+if errorlevel 1 exit /b 1
+
 set FAILED=0
 build\tests\test_textdecode.exe || set FAILED=1
 build\tests\test_netlocations.exe || set FAILED=1
 build\tests\test_netprobe.exe || set FAILED=1
 build\tests\test_nameindex.exe || set FAILED=1
+build\tests\test_shellmenu.exe || set FAILED=1
 exit /b %FAILED%

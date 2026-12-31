@@ -84,6 +84,8 @@ bool ClipboardGetText(HWND hwnd, std::wstring &text);
 bool ClipboardHasFiles();
 
 // ---------- shell context menu ----------
+struct IContextMenu;
+IContextMenu *CreateShellContextMenu(HWND hwnd, const std::wstring &folder, const std::vector<std::wstring> &items);
 // Shows the native Windows context menu for items (or the folder background when items is empty).
 // Returns the canonical verb chosen. "rename" is NOT invoked (the app renames inline).
 std::wstring ShowShellContextMenu(HWND hwnd, const std::wstring &folder, const std::vector<std::wstring> &items, POINT screenPt);

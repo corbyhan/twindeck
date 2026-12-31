@@ -34,6 +34,8 @@ void App::OpenGoTo(const std::wstring &initial) {
 void App::OpenMenu(std::vector<MenuItem> items, f32 x, f32 y) {
     popup = Popup();
     popup.kind = POPUP_MENU;
+    static u64 nextId = 0;
+    popup.menuId = ++nextId;
     popup.menu = std::move(items);
     popup.x = x;
     popup.y = y;
@@ -164,7 +166,7 @@ void App::ActivatePaletteItem(int idx, bool alt) {
     }
 }
 
-static int NextMenuSel(const std::vector<MenuItem> &m, int from, int dir) {
+int NextMenuSel(const std::vector<MenuItem> &m, int from, int dir) {
     int n = (int)m.size();
     if (!n) return -1;
     int i = from;
@@ -190,6 +192,8 @@ void App::PopupKey(const KeyEvent &k) {
         else if (k.vk == VK_DOWN) ZoomView(FindTab(popup.viewTabId), -1);
         return;
     case POPUP_MENU:
+        MenuKey(k);
+        return;
     case POPUP_FOLDER_DROPDOWN:
         if (k.vk == VK_ESCAPE) ClosePopup();
         else if (k.vk == VK_DOWN) popup.sel = NextMenuSel(popup.menu, popup.sel < 0 ? -1 : popup.sel, 1);
@@ -358,7 +362,11 @@ void App::DrawPopup() {
         DrawViewPopup();
         return;
     }
-    if (popup.kind == POPUP_MENU || popup.kind == POPUP_FOLDER_DROPDOWN) {
+    if (popup.kind == POPUP_MENU) {
+        DrawMenus();
+        return;
+    }
+    if (popup.kind == POPUP_FOLDER_DROPDOWN) {
         RectF pr;
         int hit = DrawMenuBox(popup.x, popup.y, popup.scroll, &pr);
         popup.rect = pr;
@@ -797,26 +805,92 @@ void App::OpenOptionsDropdown(std::vector<MenuItem> items, f32 x, f32 y, f32 min
     Invalidate();
 }
 
+f32 App::MenuContentHeight(const std::vector<MenuItem> &items) const {
+    f32 h = 8 * S, itemH = std::floor(const_cast<Renderer &>(r).Metrics(FONT_UI).lineH + 12 * S);
+    for (auto &m : items) h += m.separator ? 9 * S : itemH;
+    return h;
+}
+
+f32 App::MenuWidth(const std::vector<MenuItem> &items) {
+    f32 lh = r.Metrics(FONT_UI).lineH, labelW = 0, hkW = 0;
+    bool anyIcon = false, anyCheck = false, anySub = false;
+    for (auto &m : items) {
+        if (m.separator) continue;
+        labelW = std::max(labelW, r.Measure(FONT_UI, m.label));
+        if (!m.hotkey.empty()) hkW = std::max(hkW, r.Measure(FONT_SMALL, m.hotkey));
+        anyIcon |= m.icon || m.glyph;
+        anyCheck |= m.checked;
+        anySub |= m.HasSub();
+    }
+    f32 lead = 12 * S + (anyIcon ? std::floor(lh * 1.05f) + 8 * S : 0) + (anyCheck ? 18 * S : 0);
+    f32 w = lead + labelW + std::max(hkW > 0 ? hkW + 30 * S : 0, anySub ? 24 * S : 0) + 20 * S;
+    return std::max(std::min(w, (f32)r.Width() - 16 * S), 180 * S);
+}
+
+// `live`: the pointer can reach this box (no submenu lies over it). hover = the enabled item under the pointer.
+void App::DrawMenuItems(std::vector<MenuItem> &items, RectF pr, f32 cy, int sel, bool live, int *hover, RectF *selRect) {
+    f32 lh = r.Metrics(FONT_UI).lineH, itemH = std::floor(lh + 12 * S), sepH = 9 * S, iconSz = std::floor(lh * 1.05f), hkW = 0;
+    bool anyIcon = false, anyCheck = false, anySub = false;
+    for (auto &m : items) {
+        if (m.separator) continue;
+        if (!m.hotkey.empty()) hkW = std::max(hkW, r.Measure(FONT_SMALL, m.hotkey));
+        anyIcon |= m.icon || m.glyph;
+        anyCheck |= m.checked;
+        anySub |= m.HasSub();
+    }
+    if (live)
+        for (int i = 0; i < (int)items.size(); i++) { // before drawing, so the highlight is not a frame behind
+            f32 h = items[i].separator ? sepH : itemH, y = cy;
+            for (int k = 0; k < i; k++) y += items[k].separator ? sepH : itemH;
+            RectF ir(pr.x + 4 * S, y, pr.w - 8 * S, h);
+            if (!items[i].separator && items[i].enabled && Hover(ir) && Hover(pr)) *hover = i;
+        }
+    for (int i = 0; i < (int)items.size(); i++) {
+        MenuItem &m = items[i];
+        if (m.separator) {
+            r.Line(pr.x + 10 * S, cy + sepH / 2, pr.Right() - 10 * S, cy + sepH / 2, theme.border);
+            cy += sepH;
+            continue;
+        }
+        RectF ir(pr.x + 4 * S, cy, pr.w - 8 * S, itemH);
+        cy += itemH;
+        if (i == sel && selRect) *selRect = ir;
+        if (ir.Bottom() < pr.y || ir.y > pr.Bottom()) continue;
+        if (i == sel && m.enabled) r.FillRect(ir, theme.selection, 5 * S);
+        f32 tx = ir.x + 8 * S;
+        if (anyCheck) {
+            if (m.checked) {
+                TextOpts co; co.align = ALIGN_CENTER; co.ellipsis = false;
+                r.Text(FONT_ICON_SMALL, GLYPH_CHECK, RectF(tx, ir.y, 14 * S, ir.h), theme.accent, co);
+            }
+            tx += 18 * S;
+        }
+        if (anyIcon) {
+            if (m.icon) r.DrawBitmap(m.icon, RectF(tx, ir.y + (itemH - iconSz) / 2, iconSz, iconSz), m.enabled ? 1.f : 0.4f);
+            else if (m.glyph) {
+                TextOpts go; go.align = ALIGN_CENTER; go.ellipsis = false;
+                r.Text(FONT_ICON_SMALL, m.glyph, RectF(tx, ir.y, iconSz, ir.h), m.enabled ? (i == sel ? theme.text : theme.textDim) : theme.textFaint, go);
+            }
+            tx += iconSz + 8 * S;
+        }
+        f32 right = std::max(hkW > 0 ? hkW + 20 * S : 8 * S, anySub ? 24 * S : 0);
+        r.Text(FONT_UI, m.label, RectF(tx, ir.y, ir.Right() - tx - right, ir.h), m.enabled ? theme.text : theme.textFaint);
+        if (m.HasSub()) {
+            TextOpts so; so.align = ALIGN_CENTER; so.ellipsis = false;
+            r.Text(FONT_ICON_SMALL, L"\xE76C", RectF(ir.Right() - 22 * S, ir.y, 16 * S, ir.h), m.enabled ? theme.textDim : theme.textFaint, so);
+        } else if (!m.hotkey.empty()) {
+            TextOpts ho; ho.align = ALIGN_RIGHT;
+            r.Text(FONT_SMALL, m.hotkey, RectF(ir.Right() - hkW - 12 * S, ir.y, hkW, ir.h), theme.textFaint, ho);
+        }
+    }
+}
+
 int App::DrawMenuBox(f32 px, f32 py, f32 &scroll, RectF *outRect) {
     f32 W = (f32)r.Width(), H = (f32)r.Height();
     f32 lh = r.Metrics(FONT_UI).lineH;
     bool anyPress = in.pressed[0] || in.pressed[1] || in.pressed[2];
     f32 itemH = std::floor(lh + 12 * S), sepH = 9 * S;
-    f32 iconSz = std::floor(lh * 1.05f);
-    f32 labelW = 0, hkW = 0;
-    bool anyIcon = false, anyCheck = false;
-    for (auto &m : popup.menu) {
-        if (m.separator) continue;
-        labelW = std::max(labelW, r.Measure(FONT_UI, m.label));
-        if (!m.hotkey.empty()) hkW = std::max(hkW, r.Measure(FONT_SMALL, m.hotkey));
-        if (m.icon || m.glyph) anyIcon = true;
-        if (m.checked) anyCheck = true;
-    }
-    f32 lead = 12 * S + (anyIcon ? iconSz + 8 * S : 0) + (anyCheck ? 18 * S : 0);
-    f32 w = std::min(W - 16 * S, lead + labelW + (hkW > 0 ? hkW + 30 * S : 0) + 20 * S);
-    w = std::max(w, std::max(180 * S, popup.menuMinW));
-    f32 contentH = 8 * S;
-    for (auto &m : popup.menu) contentH += m.separator ? sepH : itemH;
+    f32 w = std::max(MenuWidth(popup.menu), popup.menuMinW), contentH = MenuContentHeight(popup.menu);
     f32 x = px, y = py;
     if (x + w > W - 8 * S) x = W - 8 * S - w;
     // prefer opening below the anchor (scrolling if needed); flip above only when that side has clearly more room
@@ -850,46 +924,13 @@ int App::DrawMenuBox(f32 px, f32 py, f32 &scroll, RectF *outRect) {
         popup.menuEnsureSel = false;
     }
     r.PushClip(pr.Shrink(1 * S));
-    f32 cy = pr.y + 4 * S - scroll;
-    int result = -1;
-    for (int i = 0; i < (int)popup.menu.size(); i++) {
-        MenuItem &m = popup.menu[i];
-        if (m.separator) {
-            r.Line(pr.x + 10 * S, cy + sepH / 2, pr.Right() - 10 * S, cy + sepH / 2, theme.border);
-            cy += sepH;
-            continue;
-        }
-        RectF ir(pr.x + 4 * S, cy, pr.w - 8 * S, itemH);
-        cy += itemH;
-        if (ir.Bottom() < pr.y || ir.y > pr.Bottom()) continue;
-        bool hov = Hover(ir) && m.enabled;
-        if (hov && (mouseMoved || in.released[0])) popup.sel = i;
-        if (i == popup.sel && m.enabled) r.FillRect(ir, theme.selection, 5 * S);
-        f32 tx = ir.x + 8 * S;
-        if (anyCheck) {
-            if (m.checked) {
-                TextOpts co; co.align = ALIGN_CENTER; co.ellipsis = false;
-                r.Text(FONT_ICON_SMALL, GLYPH_CHECK, RectF(tx, ir.y, 14 * S, ir.h), theme.accent, co);
-            }
-            tx += 18 * S;
-        }
-        if (anyIcon) {
-            if (m.icon) r.DrawBitmap(m.icon, RectF(tx, ir.y + (itemH - iconSz) / 2, iconSz, iconSz));
-            else if (m.glyph) {
-                TextOpts go; go.align = ALIGN_CENTER; go.ellipsis = false;
-                r.Text(FONT_ICON_SMALL, m.glyph, RectF(tx, ir.y, iconSz, ir.h), m.enabled ? (i == popup.sel ? theme.text : theme.textDim) : theme.textFaint, go);
-            }
-            tx += iconSz + 8 * S;
-        }
-        f32 hkSpace = hkW > 0 ? hkW + 20 * S : 8 * S;
-        r.Text(FONT_UI, m.label, RectF(tx, ir.y, ir.Right() - tx - hkSpace, ir.h), m.enabled ? theme.text : theme.textFaint);
-        if (!m.hotkey.empty()) {
-            TextOpts ho; ho.align = ALIGN_RIGHT;
-            r.Text(FONT_SMALL, m.hotkey, RectF(ir.Right() - hkW - 12 * S, ir.y, hkW, ir.h), theme.textFaint, ho);
-        }
-        if (hov && in.released[0] && GetTickCount64() - popup.openTick > 150) result = i;
-    }
+    int result = -1, hover = -1;
+    DrawMenuItems(popup.menu, pr, pr.y + 4 * S - scroll, popup.sel, true, &hover, nullptr);
     r.PopClip();
+    if (hover >= 0) {
+        if (mouseMoved || in.released[0]) popup.sel = hover;
+        if (in.released[0] && GetTickCount64() - popup.openTick > 150) result = hover;
+    }
     if (result < 0 && anyPress && !Hover(pr)) {
         result = -2;
         in.pressed[0] = in.pressed[1] = in.pressed[2] = false; // the click only dismisses the menu

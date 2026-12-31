@@ -457,8 +457,7 @@ static IShellFolder *BindFolder(const std::wstring &folder, PIDLIST_ABSOLUTE *ou
     return sf;
 }
 
-std::wstring ShowShellContextMenu(HWND hwnd, const std::wstring &folder, const std::vector<std::wstring> &items, POINT pt) {
-    std::wstring verbResult;
+IContextMenu *CreateShellContextMenu(HWND hwnd, const std::wstring &folder, const std::vector<std::wstring> &items) {
     IShellFolder *sf = nullptr;
     IContextMenu *cm = nullptr;
     std::vector<PITEMID_CHILD> children;
@@ -477,7 +476,7 @@ std::wstring ShowShellContextMenu(HWND hwnd, const std::wstring &folder, const s
     } else {
         sf = BindFolder(parent, nullptr);
     }
-    if (!sf) return verbResult;
+    if (!sf) return nullptr;
 
     HRESULT hr;
     if (items.empty()) {
@@ -495,7 +494,15 @@ std::wstring ShowShellContextMenu(HWND hwnd, const std::wstring &folder, const s
                               : sf->GetUIObjectOf(hwnd, (UINT)children.size(), (PCUITEMID_CHILD_ARRAY)children.data(),
                                                   IID_IContextMenu, nullptr, (void **)&cm);
     }
-    if (SUCCEEDED(hr) && cm) {
+    for (auto c : children) CoTaskMemFree(c);
+    sf->Release();
+    return SUCCEEDED(hr) ? cm : nullptr;
+}
+
+std::wstring ShowShellContextMenu(HWND hwnd, const std::wstring &folder, const std::vector<std::wstring> &items, POINT pt) {
+    std::wstring verbResult;
+    IContextMenu *cm = CreateShellContextMenu(hwnd, folder, items);
+    if (cm) {
         HMENU menu = CreatePopupMenu();
         UINT flags = CMF_NORMAL | CMF_EXPLORE | CMF_CANRENAME;
         if (GetKeyState(VK_SHIFT) < 0) flags |= CMF_EXTENDEDVERBS;
@@ -529,8 +536,6 @@ std::wstring ShowShellContextMenu(HWND hwnd, const std::wstring &folder, const s
         DestroyMenu(menu);
         cm->Release();
     }
-    for (auto c : children) CoTaskMemFree(c);
-    sf->Release();
     return verbResult;
 }
 
