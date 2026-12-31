@@ -396,6 +396,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
         if (r == WAIT_TIMEOUT) app.needRedraw = true;
     }
     g_app = nullptr;
+    // everything is saved by now; jobs still waiting for a dead share must not keep the process (or run into teardown)
+    if (JobsPending() > 0) TerminateProcess(GetCurrentProcess(), 0);
     OleUninitialize();
     return 0;
 }

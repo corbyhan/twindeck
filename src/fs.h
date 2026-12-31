@@ -1,6 +1,7 @@
 // File system access: fast directory listing, drives, change watching, folder size calculation.
 #pragma once
 #include "common.h"
+#include "netprobe.h"
 #include <set>
 
 struct FileEntry {
@@ -54,6 +55,7 @@ void ListDrives(std::vector<FileEntry> &out, bool queryVolumeInfo); // drive let
 void ListNetworkLocations(const std::wstring &netHood, std::vector<FileEntry> &out);
 bool PathExists(const std::wstring &p);
 bool IsDirectory(const std::wstring &p);
+bool IsDirectoryNoHang(const std::wstring &p); // for the UI thread: false for a share that does not answer (PathReady)
 u32  DriveTypeOf(const std::wstring &path);
 bool DiskFree(const std::wstring &path, u64 *freeBytes, u64 *totalBytes);
 bool IsSSD(const std::wstring &path); // seek penalty query (cached)

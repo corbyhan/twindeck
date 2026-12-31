@@ -149,7 +149,7 @@ static std::unique_ptr<LayoutNode> BuildNode(App *app, const SessionNode *s, Lay
             t->viewMode = Clamp(st.view, 0, (int)LV_COUNT - 1);
             t->iconSize = Clamp(st.iconSize, 32.f, 256.f);
             std::wstring p = st.path;
-            if (p != PATH_THIS_PC && p != PATH_RECYCLE && !IsDirectory(p)) p = app->HomePath();
+            if (p != PATH_THIS_PC && p != PATH_RECYCLE && PathReady(p) && !IsDirectory(p)) p = app->HomePath(); // an offline share keeps its tab
             t->path = L"";
             app->Navigate(t, p, false);
         }
@@ -290,10 +290,10 @@ bool App::Init(HINSTANCE inst, const std::wstring &cmdPath, bool setupRequested)
     });
     if (!cmdPath.empty()) {
         std::wstring p = NormalizePath(cmdPath);
-        bool exists = PathExists(p);
-        if (exists) {
+        bool answers = PathReady(p);
+        if (!answers || PathExists(p)) {
             Tab *t = fresh ? active->Cur() : NewTab(active, PATH_THIS_PC);
-            if (IsDirectory(p)) Navigate(t, p, false);
+            if (!answers || IsDirectory(p)) Navigate(t, p, false);
             else Navigate(t, PathParent(p), false, PathFileName(p));
         }
     }
@@ -424,6 +424,7 @@ void App::Shutdown() {
     ready = false;
     SaveSession();
     SaveUserData();
+    ShowWindow(hwnd, SW_HIDE); // jobs on a dead share can take seconds to give up
     DragDropRevoke(hwnd);
     watcher.Stop();
     sizes.CancelAll();
@@ -662,9 +663,16 @@ static void StartLoad(App *app, Tab *t) {
         if (kind == VIEW_DRIVES) ListDrives(list, true);
         else if (kind == VIEW_RECYCLE) { if (!RecycleBinList(list)) err = LIST_OTHER; }
         else err = ListDirectory(path, list);
+        // Navigate could not tell a file from a folder on a share that was slow to answer
+        bool isFile = kind == VIEW_FOLDER && err != LIST_OK && PathExists(path) && !IsDirectory(path);
         auto shared = std::make_shared<std::vector<FileEntry>>(std::move(list));
-        MainPost([id, gen, shared, err] {
-            if (g_app) g_app->OnLoaded(id, gen, std::move(*shared), err);
+        MainPost([id, gen, path, isFile, shared, err] {
+            if (!g_app) return;
+            Tab *t = isFile ? g_app->FindTab(id) : nullptr;
+            if (t && t->loadGen == gen) {
+                g_app->user.RemoveRecent(path);
+                g_app->Navigate(t, PathParent(path), false, PathFileName(path));
+            } else g_app->OnLoaded(id, gen, std::move(*shared), err);
         });
     });
     // brief synchronous wait so fast local folders appear without a "loading" flash
@@ -684,12 +692,12 @@ void App::Navigate(Tab *t, const std::wstring &pathIn, bool pushHistory, const s
     if (path != PATH_THIS_PC && path != PATH_RECYCLE) {
         path = NormalizePath(path);
         if (path.empty()) path = PATH_THIS_PC;
-        else {
+        else if (PathReady(path)) { // otherwise the listing, on its own thread, finds out
             DWORD a = GetFileAttributesW(LongPathPrefix(path).c_str());
             if (a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY)) {
                 if (PathExtension(path) == L"lnk") {
                     std::wstring target = ResolveShortcut(path);
-                    if (!target.empty() && IsDirectory(target)) path = target;
+                    if (!target.empty() && IsDirectoryNoHang(target)) path = target;
                     else { sel = PathFileName(path); path = PathParent(path); }
                 } else {
                     sel = PathFileName(path);
@@ -771,6 +779,7 @@ void App::Reload(Tab *t, bool keepSelection) {
     if (!keepSelection) t->selected.clear();
     DropRows(t);
     for (auto &kv : t->children) {
+        if (!PathReady(kv.first)) continue;
         std::vector<FileEntry> list;
         ListDirectory(kv.first, list);
         kv.second = std::move(list);
@@ -1297,6 +1306,7 @@ void App::ToggleExpand(Tab *t, int row, int mode) {
     bool isExp = t->expanded.count(p) > 0;
     bool expand = mode == 0 ? !isExp : mode > 0;
     if (expand == isExp) return;
+    if (expand && !PathReady(p)) { Toast(T(S_PathNotFound)); return; }
     DropRows(t);
     if (expand) {
         std::vector<FileEntry> list;

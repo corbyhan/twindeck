@@ -46,6 +46,7 @@ void JobsShutdown() {
         Sleep(wait);
         wait = std::min<DWORD>(100, wait + 20);
     }
+    if (g_pending.load() > 0) return; // stuck on a dead share: wWinMain ends the process instead of waiting for them
     if (g_cleanup) {
         CloseThreadpoolCleanupGroupMembers(g_cleanup, TRUE, nullptr);
         CloseThreadpoolCleanupGroup(g_cleanup);

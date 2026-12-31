@@ -23,7 +23,7 @@ void App::Frame() {
             for (auto &t : p->tabs) {
                 if (t->kind != VIEW_FOLDER) continue;
                 if (_wcsicmp(t->path.c_str(), dir.c_str()) == 0) Reload(t.get());
-                else if (t->children.count(dir)) {
+                else if (t->children.count(dir) && PathReady(dir)) {
                     DropRows(t.get());
                     std::vector<FileEntry> list;
                     ListDirectory(dir, list);
@@ -1475,16 +1475,26 @@ void App::DrawStatus(Panel *p, Tab *t, RectF rc) {
     }
     r.Text(FONT_SMALL, left, in_, theme.textDim);
     if (t->kind == VIEW_FOLDER) {
-        static std::unordered_map<std::wstring, std::pair<u64, std::wstring>> cache;
+        struct FreeSpace { u64 tick = 0; bool asking = false; std::wstring text; };
+        static std::unordered_map<std::wstring, FreeSpace> cache;
         std::wstring root = t->path.size() >= 3 && t->path[1] == L':' ? t->path.substr(0, 3) : t->path;
         auto &c = cache[root];
-        if (GetTickCount64() - c.first > 3000) {
-            u64 fb = 0, tb = 0;
-            c.second = DiskFree(t->path, &fb, &tb) ? Format(T(S_FreeOf), FormatSize(fb).c_str(), FormatSize(tb).c_str()) : L"";
-            c.first = GetTickCount64();
+        if (!c.asking && GetTickCount64() - c.tick > 3000) {
+            c.asking = true;
+            JobSubmit([root, path = t->path] { // not while drawing: a dead share takes some 20 s to fail
+                u64 fb = 0, tb = 0;
+                std::wstring text = DiskFree(path, &fb, &tb) ? Format(T(S_FreeOf), FormatSize(fb).c_str(), FormatSize(tb).c_str()) : L"";
+                MainPost([root, text] {
+                    FreeSpace &c = cache[root];
+                    c.text = text;
+                    c.tick = GetTickCount64();
+                    c.asking = false;
+                    if (g_app) g_app->Invalidate();
+                });
+            });
         }
         TextOpts o; o.align = ALIGN_RIGHT;
-        r.Text(FONT_SMALL, c.second, in_, theme.textFaint, o);
+        r.Text(FONT_SMALL, c.text, in_, theme.textFaint, o);
     }
 }
 

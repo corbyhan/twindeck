@@ -102,7 +102,7 @@ ID2D1Bitmap *IconCache::GetDrive(const std::wstring &root) {
     auto it = pathIndex.find(root);
     if (it != pathIndex.end()) return FromIndex(it->second);
     int idx;
-    if (root.rfind(L"\\\\", 0) == 0) {
+    if (root.rfind(L"\\\\", 0) == 0 || !PathReady(root)) {
         // network location (\\server\share): asking the shell for its icon would contact the server on the UI thread
         SHSTOCKICONINFO sii = {sizeof(sii)};
         idx = SUCCEEDED(SHGetStockIconInfo(SIID_DRIVENET, SHGSI_SYSICONINDEX, &sii)) ? sii.iSysImageIndex : -1;

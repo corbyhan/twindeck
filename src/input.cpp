@@ -310,7 +310,7 @@ void App::EndPathEdit(bool commit) {
         else if (_wcsicmp(p.c_str(), L"shell:RecycleBinFolder") == 0) Navigate(t, PATH_RECYCLE);
         else {
             std::wstring n = NormalizePath(p);
-            if (PathExists(n)) Navigate(t, n);
+            if (!PathReady(n) || PathExists(n)) Navigate(t, n); // an offline share shows its error in the tab
             else if (n.rfind(L"shell:", 0) == 0 || n.find(L"://") != std::wstring::npos) ShellOpen(hwnd, p);
             else {
                 // not a path: treat as a GoTo query
@@ -418,7 +418,7 @@ void App::OnKey(const KeyEvent &k) {
             std::wstring dir = PathParent(p), part = PathFileName(p);
             if (!p.empty() && (p.back() == L'\\')) { dir = p; part.clear(); }
             std::vector<FileEntry> list;
-            if (!dir.empty() && ListDirectory(NormalizePath(dir), list) == LIST_OK) {
+            if (!dir.empty() && PathReady(NormalizePath(dir)) && ListDirectory(NormalizePath(dir), list) == LIST_OK) {
                 std::vector<std::wstring> names;
                 for (auto &e : list)
                     if (e.isDir && (part.empty() || _wcsnicmp(e.name.c_str(), part.c_str(), part.size()) == 0 ||

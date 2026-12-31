@@ -309,6 +309,8 @@ bool IsDirectory(const std::wstring &p) {
     return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
 }
 
+bool IsDirectoryNoHang(const std::wstring &p) { return PathReady(p) && IsDirectory(p); }
+
 u32 DriveTypeOf(const std::wstring &path) {
     if (path.rfind(L"\\\\", 0) == 0) return DRIVE_REMOTE;
     if (path.size() < 2 || path[1] != L':') return DRIVE_UNKNOWN;

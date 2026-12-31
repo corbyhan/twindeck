@@ -113,9 +113,9 @@ void App::RefreshPaletteItems() {
             std::wstring n = NormalizePath(q);
             std::wstring dir = (!q.empty() && (q.back() == L'\\' || q.back() == L'/')) ? n : PathParent(n);
             std::wstring part = (!q.empty() && (q.back() == L'\\' || q.back() == L'/')) ? L"" : PathFileName(n);
-            if (IsDirectory(n)) add(n, PathFileName(n), 10000);
+            if (IsDirectoryNoHang(n)) add(n, PathFileName(n), 10000);
             std::vector<FileEntry> list;
-            if (!dir.empty() && ListDirectory(dir, list) == LIST_OK) {
+            if (!dir.empty() && PathReady(dir) && ListDirectory(dir, list) == LIST_OK) {
                 for (auto &e : list) {
                     if (!e.isDir || !Visible(e)) continue;
                     int s = 0;

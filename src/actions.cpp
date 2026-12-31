@@ -28,7 +28,7 @@ void App::OpenRow(Tab *t, int row, int where) {
     bool dir = r.e->isDir || r.e->isDrive;
     if (!dir && PathExtension(path) == L"lnk") {
         std::wstring target = ResolveShortcut(path);
-        if (!target.empty() && IsDirectory(target)) { path = target; dir = true; }
+        if (!target.empty() && IsDirectoryNoHang(target)) { path = target; dir = true; }
     }
     if (!dir) {
         ShellOpen(hwnd, path);
@@ -59,7 +59,7 @@ void App::OpenSelection(int where) {
     }
     // multiple: open files with shell, folders as new tabs
     for (auto &p : sel) {
-        if (IsDirectory(p)) NewTab(active, p, false);
+        if (IsDirectoryNoHang(p)) NewTab(active, p, false);
         else ShellOpen(hwnd, p);
     }
 }
@@ -307,7 +307,7 @@ void App::ShowContextMenu(Tab *t, f32 x, f32 y, bool background) {
     auto sep = [&] { MenuItem it; it.separator = true; m.push_back(it); };
     std::vector<std::wstring> sel = background ? std::vector<std::wstring>() : SelectedPaths(t);
     bool anyDir = false;
-    for (auto &p : sel) if (IsDirectory(p)) anyDir = true;
+    for (auto &p : sel) if (IsDirectoryNoHang(p)) anyDir = true;
 
     if (t->kind == VIEW_RECYCLE) {
         if (!sel.empty()) {
@@ -397,7 +397,7 @@ void App::ShowContextMenu(Tab *t, f32 x, f32 y, bool background) {
 void App::ShowFolderDropdown(Tab *t, const std::wstring &dir, f32 x, f32 y) {
     std::vector<FileEntry> list;
     if (dir.empty()) ListDrives(list, false);
-    else ListDirectory(dir, list);
+    else if (PathReady(dir)) ListDirectory(dir, list);
     std::vector<const FileEntry *> v;
     for (auto &e : list) if (e.isDir && Visible(e)) v.push_back(&e);
     std::sort(v.begin(), v.end(), [](const FileEntry *a, const FileEntry *b) { return NaturalCompare(a->name, b->name) < 0; });

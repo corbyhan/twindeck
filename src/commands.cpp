@@ -50,7 +50,7 @@ void App::RegisterCommands() {
     C(L"OpenInBottomSplit", L"Open In Bottom Split", L"아래쪽 분할 창에서 열기", L"split,분할", [a] {
         Tab *t = a->CurTab(); if (!t) return;
         auto sel = a->SelectedPaths(t);
-        std::wstring p = sel.size() == 1 && IsDirectory(sel[0]) ? sel[0] : t->path;
+        std::wstring p = sel.size() == 1 && IsDirectoryNoHang(sel[0]) ? sel[0] : t->path;
         a->SplitActive(true);
         a->Navigate(a->CurTab(), p, false);
     });
