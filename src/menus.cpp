@@ -114,6 +114,12 @@ void App::FillSubMenu(MenuLevel &l, const MenuItem &parent) {
     l.items = a;
     if (!a.empty() && !b.empty()) l.items.push_back(sep);
     l.items.insert(l.items.end(), b.begin(), b.end());
+    if (l.items.empty()) {
+        MenuItem none;
+        none.enabled = false;
+        none.label = TL(L"Nothing else here", L"추가 항목이 없습니다");
+        l.items.push_back(none);
+    }
 }
 
 void App::OpenSubMenu(int level, int item, bool keyboard) {
@@ -464,12 +470,7 @@ void App::ShowContextMenu(Tab *t, f32 x, f32 y, bool background) {
     }
     if (t->kind != VIEW_RECYCLE && (folderView || !sel.empty())) {
         sep();
-        bool bg = sel.empty();
-        submenu(GLYPH_MORE, T(S_MoreOptions), {make(nullptr, TL(L"Open Windows Menu", L"Windows 메뉴 열기"), L"ShellMenuOpen", [this, id, bg] {
-            POINT pt;
-            GetCursorPos(&pt);
-            ShowShellMenu(FindTab(id), bg, pt);
-        })}, SHELLMENU_ALL);
+        submenu(GLYPH_MORE, T(S_MoreOptions), {}, SHELLMENU_ALL);
     }
     while (!m.empty() && m.back().separator) m.pop_back();
     OpenMenu(std::move(m), x, y);
