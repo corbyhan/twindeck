@@ -146,6 +146,7 @@ struct Tab {
     std::set<std::wstring> expanded;
     ListError error = LIST_OK;
     bool loading = false;
+    std::wstring listedPath;          // the folder that was last listed without an error
     bool cloud = false;               // folder is inside a OneDrive / cloud files sync root
     int viewMode = LV_DETAILS;
     f32 iconSize = 96;                // icon view size in DIPs (48 = M, 96 = L, 256 = XL)

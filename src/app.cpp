@@ -299,6 +299,7 @@ bool App::Init(HINSTANCE inst, const std::wstring &cmdPath, bool setupRequested)
         }
     }
 
+    UpdateWatches(); // the tabs of the last session
     IndexerStart(PathJoin(paths.dir, L"Index"), settings.useNameIndex);
     ready = true;
     lastSessionSave = GetTickCount64();
@@ -798,6 +799,8 @@ void App::OnLoaded(int tabId, u64 gen, std::vector<FileEntry> &&list, ListError 
     DropRows(t);
     t->entries = std::move(list);
     t->error = err;
+    t->listedPath = err == LIST_OK ? t->path : L"";
+    UpdateWatches();
     t->cloud = t->kind == VIEW_FOLDER && IsUnderSyncRoot(t->path);
     if (t->cloud) cloud.InvalidateDir(t->path);
     t->loading = false;
@@ -860,6 +863,8 @@ void App::UpdateWatches() {
     ForEachPanel([&](Panel *p) {
         for (auto &t : p->tabs) {
             if (t->kind != VIEW_FOLDER) continue;
+            // opening a share that does not answer would hold up the watcher for all folders: only once it was listed
+            if (t->listedPath != t->path && !RemoteRoot(t->path).empty()) continue;
             dirs.insert(t->path);
             for (auto &e : t->expanded) if (dirs.size() < 60) dirs.insert(e);
         }

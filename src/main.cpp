@@ -391,6 +391,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
         DWORD timeout = INFINITE;
         if (app.focus != FOCUS_LIST || app.popup.kind == POPUP_PALETTE || app.popup.kind == POPUP_GOTO) timeout = 265; // caret blink
         if (app.sizes.AnyRunning() || JobsPending() > 0) timeout = std::min<DWORD>(timeout, 120);
+        if (!app.pendingReloads.empty()) timeout = std::min<DWORD>(timeout, 50); // a changed folder is read again shortly
         if (!app.toasts.empty()) timeout = std::min<DWORD>(timeout, 50);
         DWORD r = MsgWaitForMultipleObjectsEx(0, nullptr, timeout, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
         if (r == WAIT_TIMEOUT) app.needRedraw = true;
